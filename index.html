@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Викторина с таймером</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0F0E17;
+    --surface:   #1A1928;
+    --border:    #2A2940;
+    --accent:    #FF6B35;
+    --teal:      #2EC4B6;
+    --white:     #FFFFFE;
+    --muted:     #A7A9BE;
+    --correct:   #2EC4B6;
+    --wrong:     #E63946;
+    --r: 8px;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--white);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; width: 100%; max-width: 680px; animation: fadeUp .35s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── START ── */
+  .start-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 52px 48px;
+    text-align: center;
+  }
+  .logo-mark {
+    width: 72px; height: 72px;
+    background: linear-gradient(135deg, var(--accent), #FF9A3C);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; margin: 0 auto 28px;
+    box-shadow: 0 0 40px rgba(255,107,53,.35);
+  }
+  .start-card h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 900;
+    letter-spacing: .04em;
+    background: linear-gradient(90deg, var(--white) 0%, var(--accent) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+  .start-card p { color: var(--muted); font-size: .95rem; line-height: 1.6; margin-bottom: 36px; }
+
+  .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 36px; }
+  .field label { display: block; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 8px; }
+  .field select, .field input[type=range] {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--white); border-radius: var(--r); padding: 10px 14px;
+    font-family: 'Inter', sans-serif; font-size: .9rem; appearance: none; cursor: pointer;
+    transition: border-color .2s;
+  }
+  .field select:focus { outline: none; border-color: var(--accent); }
+  .range-val { font-family: 'Orbitron', sans-serif; font-size: 1.1rem; color: var(--accent); margin-top: 6px; }
+
+  /* ── LEADERBOARD preview ── */
+  .top-scores { margin-bottom: 32px; }
+  .top-scores h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-bottom: 12px; }
+  .score-row { display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 14px; border-radius: var(--r); background: var(--bg); margin-bottom: 6px; font-size: .88rem; }
+  .score-row .rank { font-family: 'Orbitron', sans-serif; font-size: .75rem; color: var(--accent); width: 28px; }
+  .score-row .pts  { font-family: 'Orbitron', sans-serif; color: var(--teal); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font-family: 'Inter', sans-serif; font-size: .95rem; font-weight: 600;
+    border: none; border-radius: var(--r); cursor: pointer; transition: all .2s; user-select: none;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #FF9A3C);
+    color: #fff; padding: 14px 40px; width: 100%;
+    box-shadow: 0 4px 24px rgba(255,107,53,.3);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(255,107,53,.45); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); padding: 10px 24px;
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--white); }
+
+  /* ── QUIZ ── */
+  .quiz-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px; gap: 16px;
+  }
+  .q-counter { font-size: .8rem; color: var(--muted); }
+  .q-counter span { font-family: 'Orbitron', sans-serif; color: var(--white); font-size: 1rem; }
+
+  .progress-bar {
+    flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), #FF9A3C);
+    border-radius: 2px; transition: width .4s ease;
+  }
+
+  /* ── CIRCULAR TIMER ── */
+  .timer-wrap { position: relative; width: 64px; height: 64px; flex-shrink: 0; }
+  .timer-wrap svg { transform: rotate(-90deg); }
+  .timer-bg   { fill: none; stroke: var(--border); stroke-width: 4; }
+  .timer-ring {
+    fill: none; stroke: var(--accent); stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 163; stroke-dashoffset: 0;
+    transition: stroke-dashoffset .9s linear, stroke .3s;
+  }
+  .timer-label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif; font-size: 1rem; font-weight: 700;
+  }
+
+  /* ── QUESTION CARD ── */
+  .question-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 32px; margin-bottom: 20px;
+  }
+  .question-category {
+    font-size: .72rem; text-transform: uppercase; letter-spacing: .14em;
+    color: var(--accent); margin-bottom: 14px;
+  }
+  .question-text { font-size: clamp(1rem, 2.5vw, 1.2rem); line-height: 1.6; font-weight: 500; }
+
+  /* ── OPTIONS ── */
+  .options { display: grid; gap: 10px; }
+  .option {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 14px 18px;
+    display: flex; align-items: center; gap: 14px;
+    cursor: pointer; transition: border-color .15s, background .15s, transform .1s;
+    font-size: .95rem;
+  }
+  .option:hover:not(.disabled) { border-color: var(--accent); background: rgba(255,107,53,.07); }
+  .option:active:not(.disabled) { transform: scale(.99); }
+  .option-letter {
+    width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif; font-size: .7rem; font-weight: 700;
+    flex-shrink: 0; transition: all .15s;
+  }
+  .option.correct { border-color: var(--correct); background: rgba(46,196,182,.12); }
+  .option.correct .option-letter { background: var(--correct); border-color: var(--correct); color: #fff; }
+  .option.wrong   { border-color: var(--wrong);   background: rgba(230,57,70,.12); }
+  .option.wrong   .option-letter { background: var(--wrong);   border-color: var(--wrong);   color: #fff; }
+  .option.disabled { cursor: default; }
+
+  /* ── SCORE BADGE ── */
+  .score-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 16px;
+    font-family: 'Orbitron', sans-serif; font-size: .85rem; color: var(--teal);
+  }
+
+  /* ── RESULT ── */
+  .result-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 48px 40px; text-align: center;
+  }
+  .result-ring {
+    width: 120px; height: 120px; margin: 0 auto 28px; position: relative;
+  }
+  .result-ring svg { transform: rotate(-90deg); }
+  .result-pct {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif; font-size: 1.5rem; font-weight: 900; color: var(--accent);
+  }
+  .result-title {
+    font-family: 'Orbitron', sans-serif; font-size: 1.6rem; font-weight: 900;
+    margin-bottom: 8px;
+  }
+  .result-sub { color: var(--muted); margin-bottom: 32px; font-size: .95rem; }
+  .result-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 32px; }
+  .stat-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--r);
+    padding: 14px 10px;
+  }
+  .stat-box .val { font-family: 'Orbitron', sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+  .stat-box .lbl { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-top: 4px; }
+
+  .name-input-wrap { margin-bottom: 24px; }
+  .name-input-wrap label { display: block; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 8px; text-align: left; }
+  .name-input-wrap input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--white); border-radius: var(--r); padding: 12px 16px;
+    font-family: 'Inter', sans-serif; font-size: .95rem;
+    transition: border-color .2s;
+  }
+  .name-input-wrap input:focus { outline: none; border-color: var(--accent); }
+
+  .result-btns { display: flex; gap: 12px; }
+  .result-btns .btn { flex: 1; }
+
+  /* ── LEADERBOARD screen ── */
+  .lb-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 40px;
+  }
+  .lb-card h2 { font-family: 'Orbitron', sans-serif; font-size: 1.3rem; margin-bottom: 24px; }
+  .lb-entry {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 16px; border-radius: var(--r); margin-bottom: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    transition: border-color .2s;
+  }
+  .lb-entry.highlight { border-color: var(--accent); background: rgba(255,107,53,.06); }
+  .lb-rank { font-family: 'Orbitron', sans-serif; font-size: .8rem; color: var(--muted); width: 32px; }
+  .lb-rank.gold   { color: #FFD700; }
+  .lb-rank.silver { color: #C0C0C0; }
+  .lb-rank.bronze { color: #CD7F32; }
+  .lb-name { flex: 1; font-weight: 500; }
+  .lb-pts  { font-family: 'Orbitron', sans-serif; color: var(--teal); font-size: .9rem; }
+  .lb-time { font-size: .78rem; color: var(--muted); margin-left: 8px; }
+
+  /* AUDIO TOGGLE */
+  .audio-btn {
+    position: fixed; top: 16px; right: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 999px; width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 1.1rem; transition: all .2s; z-index: 100;
+  }
+  .audio-btn:hover { border-color: var(--accent); color: var(--white); }
+
+  @media (max-width: 500px) {
+    .start-card, .quiz-screen, .result-card, .lb-card { padding: 28px 20px; }
+    .settings { grid-template-columns: 1fr; }
+    .result-btns { flex-direction: column; }
+  }
+
+  /* Shake animation on wrong */
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .shake { animation: shake .3s ease; }
+</style>
+</head>
+<body>
+
+<button class="audio-btn" id="audioToggle" title="Звук">🔊</button>
+
+<!-- ═══════ START ═══════ -->
+<div class="screen active" id="startScreen">
+  <div class="start-card">
+    <div class="logo-mark">⚡</div>
+    <h1>ВИКТОРИНА</h1>
+    <p>Отвечай быстро — время работает против тебя.<br>Набери максимум очков, пока не кончился таймер.</p>
+
+    <div class="settings">
+      <div class="field">
+        <label>Категория</label>
+        <select id="categorySelect">
+          <option value="all">Все темы</option>
+          <option value="tech">Технологии</option>
+          <option value="science">Наука</option>
+          <option value="history">История</option>
+          <option value="geo">География</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Сложность</label>
+        <select id="diffSelect">
+          <option value="easy">Легко</option>
+          <option value="medium" selected>Средне</option>
+          <option value="hard">Сложно</option>
+        </select>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Секунд на вопрос: <span id="timeVal">15</span></label>
+        <input type="range" id="timeRange" min="5" max="30" value="15" step="5">
+      </div>
+    </div>
+
+    <div class="top-scores" id="topScoresPreview"></div>
+
+    <button class="btn btn-primary" onclick="startQuiz()">▶ Начать игру</button>
+  </div>
+</div>
+
+<!-- ═══════ QUIZ ═══════ -->
+<div class="screen" id="quizScreen">
+  <div class="quiz-header">
+    <div class="q-counter">Вопрос <span id="qNum">1</span> / <span id="qTotal">10</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="score-badge">⚡ <span id="scoreLive">0</span></div>
+    <div class="timer-wrap">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <circle class="timer-bg" cx="32" cy="32" r="26"/>
+        <circle class="timer-ring" id="timerRing" cx="32" cy="32" r="26"/>
+      </svg>
+      <div class="timer-label" id="timerLabel">15</div>
+    </div>
+  </div>
+
+  <div class="question-card">
+    <div class="question-category" id="qCategory">ТЕХНОЛОГИИ</div>
+    <div class="question-text" id="qText">Вопрос загружается…</div>
+  </div>
+
+  <div class="options" id="optionsContainer"></div>
+</div>
+
+<!-- ═══════ RESULT ═══════ -->
+<div class="screen" id="resultScreen">
+  <div class="result-card">
+    <div class="result-ring">
+      <svg width="120" height="120" viewBox="0 0 120 120">
+        <circle fill="none" stroke="#2A2940" stroke-width="8" cx="60" cy="60" r="50"/>
+        <circle fill="none" stroke="#FF6B35" stroke-width="8" stroke-linecap="round"
+          cx="60" cy="60" r="50" id="resultRing"
+          stroke-dasharray="314" stroke-dashoffset="314"/>
+      </svg>
+      <div class="result-pct" id="resultPct">0%</div>
+    </div>
+    <div class="result-title" id="resultTitle">Игра окончена!</div>
+    <div class="result-sub" id="resultSub">Неплохой результат!</div>
+
+    <div class="result-stats">
+      <div class="stat-box"><div class="val" id="rScore">0</div><div class="lbl">Очков</div></div>
+      <div class="stat-box"><div class="val" id="rCorrect">0</div><div class="lbl">Верных</div></div>
+      <div class="stat-box"><div class="val" id="rTime">0с</div><div class="lbl">Сред. время</div></div>
+    </div>
+
+    <div class="name-input-wrap">
+      <label>Твоё имя для таблицы рекордов</label>
+      <input type="text" id="playerName" placeholder="Введи своё имя" maxlength="20">
+    </div>
+
+    <div class="result-btns">
+      <button class="btn btn-ghost" onclick="showLeaderboard()">🏆 Рекорды</button>
+      <button class="btn btn-primary" onclick="saveAndRestart()">💾 Сохранить &amp; играть снова</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ LEADERBOARD ═══════ -->
+<div class="screen" id="lbScreen">
+  <div class="lb-card">
+    <h2>🏆 Таблица рекордов</h2>
+    <div id="lbList"></div>
+    <br>
+    <button class="btn btn-ghost" onclick="showScreen('startScreen')" style="width:100%">← Назад</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// QUESTIONS BANK
+// ═══════════════════════════════════════════════════════
+const QUESTIONS = [
+  // TECH
+  { cat:'tech', diff:'easy', q:'Что означает аббревиатура HTML?', opts:['HyperText Markup Language','High Transfer Markup Language','Hyperlink Text Manage Language','HyperText Media Language'], a:0 },
+  { cat:'tech', diff:'easy', q:'Какой тег используется для создания ссылки в HTML?', opts:['<link>','<href>','<a>','<url>'], a:2 },
+  { cat:'tech', diff:'medium', q:'Что такое «виртуальная машина» в контексте Java?', opts:['Физический сервер','JVM — интерпретатор байт-кода','Облачный хостинг','Эмулятор iOS'], a:1 },
+  { cat:'tech', diff:'medium', q:'Какой протокол обеспечивает шифрование веб-трафика?', opts:['FTP','HTTP','HTTPS (TLS)','SMTP'], a:2 },
+  { cat:'tech', diff:'hard', q:'Что такое «race condition» в программировании?', opts:['Алгоритм сортировки','Конкурентный доступ к ресурсу без синхронизации','Паттерн проектирования','Метод тестирования'], a:1 },
+  { cat:'tech', diff:'hard', q:'Какой алгоритм используется в SHA-256?', opts:['RSA','Хэширование с необратимым преобразованием','AES','ECC'], a:1 },
+  { cat:'tech', diff:'easy', q:'Что такое CSS?', opts:['Язык программирования','Язык стилей для HTML','База данных','Серверный скрипт'], a:1 },
+  { cat:'tech', diff:'medium', q:'Что делает команда git rebase?', opts:['Удаляет ветку','Переносит коммиты поверх другой ветки','Создаёт тег','Отменяет последний push'], a:1 },
+  // SCIENCE
+  { cat:'science', diff:'easy', q:'Скорость света в вакууме приблизительно равна:', opts:['300 000 км/с','150 000 км/с','500 000 км/с','3 000 км/с'], a:0 },
+  { cat:'science', diff:'easy', q:'Какой элемент обозначается символом «O»?', opts:['Олово','Золото','Кислород','Осмий'], a:2 },
+  { cat:'science', diff:'medium', q:'Что изучает квантовая механика?', opts:['Движение планет','Поведение частиц на субатомном уровне','Строение ДНК','Химические реакции'], a:1 },
+  { cat:'science', diff:'medium', q:'Чему равна постоянная Авогадро (приблизительно)?', opts:['6,02 × 10²³','3,14 × 10⁵','1,67 × 10⁻²⁷','9,8 м/с²'], a:0 },
+  { cat:'science', diff:'hard', q:'Что такое суперпозиция в квантовой механике?', opts:['Наложение двух волн','Нахождение частицы в нескольких состояниях одновременно','Взаимодействие атомных ядер','Принцип неопределённости Гейзенберга'], a:1 },
+  { cat:'science', diff:'easy', q:'Из чего состоит атомное ядро?', opts:['Электронов и нейтронов','Протонов и нейтронов','Фотонов и кварков','Мюонов и позитронов'], a:1 },
+  // HISTORY
+  { cat:'history', diff:'easy', q:'В каком году произошла Великая Отечественная война?', opts:['1939–1945','1941–1945','1940–1946','1942–1945'], a:1 },
+  { cat:'history', diff:'easy', q:'Кто изобрёл паровой двигатель, значительно улучшив его?', opts:['Никола Тесла','Джеймс Уатт','Томас Эдисон','Бенджамин Франклин'], a:1 },
+  { cat:'history', diff:'medium', q:'В каком году пала Берлинская стена?', opts:['1987','1991','1989','1985'], a:2 },
+  { cat:'history', diff:'hard', q:'Кто основал Монгольскую империю?', opts:['Тамерлан','Чингисхан','Хубилай-хан','Батый'], a:1 },
+  { cat:'history', diff:'medium', q:'Какая страна первой запустила человека в космос?', opts:['США','Германия','СССР','Китай'], a:2 },
+  // GEO
+  { cat:'geo', diff:'easy', q:'Самый большой океан на Земле:', opts:['Атлантический','Индийский','Тихий','Северный Ледовитый'], a:2 },
+  { cat:'geo', diff:'easy', q:'Столица Австралии:', opts:['Сидней','Мельбурн','Брисбен','Канберра'], a:3 },
+  { cat:'geo', diff:'medium', q:'Самая длинная река в мире:', opts:['Амазонка','Нил','Янцзы','Миссисипи'], a:1 },
+  { cat:'geo', diff:'medium', q:'На каком континенте находится Сахара?', opts:['Азия','Южная Америка','Африка','Австралия'], a:2 },
+  { cat:'geo', diff:'hard', q:'Какая страна имеет наибольшую береговую линию?', opts:['Россия','Австралия','Канада','Норвегия'], a:2 },
+  { cat:'geo', diff:'easy', q:'Самая высокая гора в мире:', opts:['К2','Монблан','Эверест','Эльбрус'], a:2 },
+];
+
+const CAT_NAMES = { tech:'Технологии', science:'Наука', history:'История', geo:'География', all:'Все темы' };
+const LETTERS = ['A','B','C','D'];
+const CIRCUMFERENCE_SM = 163; // r=26 timer ring
+const TIMER_R = 26;
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let state = {
+  questions: [], current: 0, score: 0,
+  correct: 0, timePerQ: 15,
+  timeLeft: 15, timerId: null,
+  answered: false, questionStart: 0,
+  totalTimeUsed: 0, category: 'all', diff: 'medium',
+  audioOn: true, lastScore: 0
+};
+
+// ═══════════════════════════════════════════════════════
+// WEB AUDIO
+// ═══════════════════════════════════════════════════════
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTone(freq, dur, type='sine', vol=0.15) {
+  if (!state.audioOn) return;
+  try {
+    const ctx = getCtx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.start(); o.stop(ctx.currentTime + dur);
+  } catch(e){}
+}
+
+function playTick()    { playTone(880, 0.05, 'square', 0.06); }
+function playCorrect() {
+  playTone(523, 0.1,'sine',0.2);
+  setTimeout(()=>playTone(659,0.1,'sine',0.2),100);
+  setTimeout(()=>playTone(784,0.2,'sine',0.2),200);
+}
+function playWrong()   {
+  playTone(220, 0.15,'sawtooth',0.15);
+  setTimeout(()=>playTone(180,0.25,'sawtooth',0.1),120);
+}
+function playWin() {
+  [523,587,659,698,784,880,988,1047].forEach((f,i)=>
+    setTimeout(()=>playTone(f,.15,'sine',.18), i*80));
+}
+function playTimeUp()  { playTone(150,0.5,'sawtooth',0.2); }
+function playUrgent()  { playTone(660,0.08,'square',0.1); }
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function shuffle(arr) { return [...arr].sort(()=>Math.random()-.5); }
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const el = document.getElementById(id);
+  el.classList.add('active');
+}
+function loadScores() { return JSON.parse(localStorage.getItem('quizScores')||'[]'); }
+function saveScores(arr) { localStorage.setItem('quizScores', JSON.stringify(arr)); }
+
+// ═══════════════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════════════
+function startQuiz() {
+  getCtx(); // unlock audio on user gesture
+  state.category = document.getElementById('categorySelect').value;
+  state.diff = document.getElementById('diffSelect').value;
+  state.timePerQ = +document.getElementById('timeRange').value;
+
+  let pool = QUESTIONS.filter(q =>
+    (state.category === 'all' || q.cat === state.category) &&
+    (state.diff === 'medium' ? true : q.diff === state.diff)
+  );
+  if (pool.length < 5) pool = QUESTIONS; // fallback
+  state.questions = shuffle(pool).slice(0, 10);
+  state.current = 0; state.score = 0; state.correct = 0;
+  state.totalTimeUsed = 0;
+
+  document.getElementById('qTotal').textContent = state.questions.length;
+  showScreen('quizScreen');
+  renderQuestion();
+}
+
+// ═══════════════════════════════════════════════════════
+// QUESTION RENDER
+// ═══════════════════════════════════════════════════════
+function renderQuestion() {
+  const q = state.questions[state.current];
+  state.answered = false;
+  state.timeLeft = state.timePerQ;
+  state.questionStart = Date.now();
+
+  document.getElementById('qNum').textContent   = state.current + 1;
+  document.getElementById('qCategory').textContent = CAT_NAMES[q.cat] || q.cat;
+  document.getElementById('qText').textContent  = q.q;
+  document.getElementById('scoreLive').textContent = state.score;
+
+  const pct = (state.current / state.questions.length) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  // options
+  const cont = document.getElementById('optionsContainer');
+  cont.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const div = document.createElement('div');
+    div.className = 'option';
+    div.innerHTML = `<div class="option-letter">${LETTERS[i]}</div><span>${opt}</span>`;
+    div.onclick = () => selectAnswer(i);
+    cont.appendChild(div);
+  });
+
+  updateTimerRing(1);
+  document.getElementById('timerLabel').textContent = state.timePerQ;
+
+  clearInterval(state.timerId);
+  state.timerId = setInterval(tickTimer, 1000);
+}
+
+function tickTimer() {
+  state.timeLeft--;
+  document.getElementById('timerLabel').textContent = state.timeLeft;
+  updateTimerRing(state.timeLeft / state.timePerQ);
+
+  // color shift
+  const ring = document.getElementById('timerRing');
+  const ratio = state.timeLeft / state.timePerQ;
+  if (ratio > .5)      ring.style.stroke = '#FF6B35';
+  else if (ratio > .25) ring.style.stroke = '#FF9A3C';
+  else                  ring.style.stroke = '#E63946';
+
+  if (state.timeLeft <= 3 && state.timeLeft > 0) playUrgent();
+  if (state.timeLeft <= 0) {
+    clearInterval(state.timerId);
+    playTimeUp();
+    timeOut();
+  } else {
+    if (state.timeLeft % 5 === 0) playTick();
+  }
+}
+
+function updateTimerRing(ratio) {
+  const offset = CIRCUMFERENCE_SM * (1 - ratio);
+  document.getElementById('timerRing').style.strokeDashoffset = offset;
+}
+
+function timeOut() {
+  state.answered = true;
+  const q = state.questions[state.current];
+  const opts = document.querySelectorAll('.option');
+  opts.forEach(o => o.classList.add('disabled'));
+  opts[q.a].classList.add('correct');
+  state.totalTimeUsed += state.timePerQ;
+  setTimeout(nextQuestion, 1400);
+}
+
+// ═══════════════════════════════════════════════════════
+// ANSWER
+// ═══════════════════════════════════════════════════════
+function selectAnswer(idx) {
+  if (state.answered) return;
+  state.answered = true;
+  clearInterval(state.timerId);
+
+  const elapsed = (Date.now() - state.questionStart) / 1000;
+  state.totalTimeUsed += elapsed;
+
+  const q = state.questions[state.current];
+  const opts = document.querySelectorAll('.option');
+  opts.forEach(o => o.classList.add('disabled'));
+
+  if (idx === q.a) {
+    opts[idx].classList.add('correct');
+    state.correct++;
+    // bonus points: more time left = more points
+    const base = state.diff === 'hard' ? 200 : state.diff === 'medium' ? 150 : 100;
+    const bonus = Math.round((state.timeLeft / state.timePerQ) * base);
+    state.score += base + bonus;
+    document.getElementById('scoreLive').textContent = state.score;
+    playCorrect();
+  } else {
+    opts[idx].classList.add('wrong');
+    opts[q.a].classList.add('correct');
+    opts[idx].classList.add('shake');
+    playWrong();
+  }
+
+  setTimeout(nextQuestion, 1200);
+}
+
+function nextQuestion() {
+  state.current++;
+  if (state.current >= state.questions.length) {
+    endGame();
+  } else {
+    renderQuestion();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// END GAME
+// ═══════════════════════════════════════════════════════
+function endGame() {
+  clearInterval(state.timerId);
+  state.lastScore = state.score;
+
+  const pct = Math.round((state.correct / state.questions.length) * 100);
+  const avgTime = state.totalTimeUsed / state.questions.length;
+
+  document.getElementById('resultPct').textContent  = pct + '%';
+  document.getElementById('rScore').textContent     = state.score;
+  document.getElementById('rCorrect').textContent   = `${state.correct}/${state.questions.length}`;
+  document.getElementById('rTime').textContent      = avgTime.toFixed(1) + 'с';
+
+  const titles = pct >= 80 ? ['🔥 Мастер!','Ты знаешь всё — почти.'] :
+                 pct >= 50 ? ['👍 Хороший результат','Есть куда расти!'] :
+                             ['😅 Почти...','Попробуй ещё раз!'];
+  document.getElementById('resultTitle').textContent = titles[0];
+  document.getElementById('resultSub').textContent   = titles[1];
+
+  // animate ring
+  setTimeout(() => {
+    const ring = document.getElementById('resultRing');
+    const offset = 314 * (1 - pct/100);
+    ring.style.transition = 'stroke-dashoffset 1.2s ease';
+    ring.style.strokeDashoffset = offset;
+  }, 100);
+
+  if (pct >= 80) playWin();
+  showScreen('resultScreen');
+}
+
+function saveAndRestart() {
+  const name = document.getElementById('playerName').value.trim() || 'Аноним';
+  const scores = loadScores();
+  scores.push({
+    name, score: state.lastScore,
+    correct: state.correct, total: state.questions.length,
+    date: new Date().toLocaleDateString('ru')
+  });
+  scores.sort((a,b) => b.score - a.score);
+  saveScores(scores.slice(0, 20));
+  renderTopScoresPreview();
+  showScreen('startScreen');
+}
+
+// ═══════════════════════════════════════════════════════
+// LEADERBOARD
+// ═══════════════════════════════════════════════════════
+function showLeaderboard() {
+  const scores = loadScores();
+  const list = document.getElementById('lbList');
+  list.innerHTML = '';
+
+  if (!scores.length) {
+    list.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px">Рекордов пока нет. Сыграй первым!</p>';
+  } else {
+    scores.slice(0, 15).forEach((s, i) => {
+      const rankClass = i===0?'gold':i===1?'silver':i===2?'bronze':'';
+      const medals = ['🥇','🥈','🥉'];
+      const el = document.createElement('div');
+      el.className = 'lb-entry';
+      el.innerHTML = `
+        <div class="lb-rank ${rankClass}">${medals[i] || '#'+(i+1)}</div>
+        <div class="lb-name">${s.name}</div>
+        <div class="lb-pts">${s.score}</div>
+        <div class="lb-time">${s.correct}/${s.total} · ${s.date}</div>
+      `;
+      list.appendChild(el);
+    });
+  }
+  showScreen('lbScreen');
+}
+
+function renderTopScoresPreview() {
+  const scores = loadScores().slice(0, 3);
+  const wrap = document.getElementById('topScoresPreview');
+  if (!scores.length) { wrap.innerHTML=''; return; }
+  wrap.innerHTML = '<h3>Топ рекордов</h3>' +
+    scores.map((s,i) => `
+      <div class="score-row">
+        <span class="rank">#${i+1}</span>
+        <span>${s.name}</span>
+        <span class="pts">${s.score}</span>
+      </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// AUDIO TOGGLE
+// ═══════════════════════════════════════════════════════
+document.getElementById('audioToggle').onclick = function() {
+  state.audioOn = !state.audioOn;
+  this.textContent = state.audioOn ? '🔊' : '🔇';
+};
+
+// range label
+const timeRange = document.getElementById('timeRange');
+timeRange.oninput = () => document.getElementById('timeVal').textContent = timeRange.value;
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+renderTopScoresPreview();
+</script>
+</body>
+</html>
